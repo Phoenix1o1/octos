@@ -153,7 +153,9 @@ std::wstring GetWebViewDir()
     fs::path temp = GetTempDir();
     if (temp.empty())
         return L"";
-    fs::path path = temp / L"WebView2UserData";
+    // Keep the WebView2 profile in an Octos-specific folder so the uninstaller can
+    // remove it without touching anything else in %TEMP% (see OctosSetup.iss).
+    fs::path path = temp / L"Octos" / L"WebView2UserData";
     fs::create_directories(path);
     return path.wstring();
 }
