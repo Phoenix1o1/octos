@@ -19,6 +19,7 @@
 
 bool AddToStartup();
 bool RemoveFromStartup();
+void SetRunOnStartup(bool enable);
 
 extern HINSTANCE g_hInstance;
 extern HWND app_hwnd;

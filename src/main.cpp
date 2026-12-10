@@ -11,6 +11,11 @@
 #include "API/Audio.h"
 #include "WebView/Bootstrap.h"
 
+#include <appmodel.h>
+#include <thread>
+#include <winrt/Windows.Foundation.h>
+#include <winrt/Windows.ApplicationModel.h>
+
 HINSTANCE g_hInstance;
 HWND app_hwnd;
 std::mutex app_hwnd_mutex;
@@ -340,6 +345,58 @@ bool RemoveFromStartup()
     LONG result = RegDeleteValueW(hKey, L"Octos");
     RegCloseKey(hKey);
     return result == ERROR_SUCCESS || result == ERROR_FILE_NOT_FOUND;
+}
+
+// The Microsoft Store (MSIX) build registers a StartupTask in AppxManifest.xml
+// (TaskId "OctosStartupTask"); the HKCU Run key has no effect for packaged apps.
+// The .exe installer build uses the HKCU Run key instead.
+static bool IsPackagedApp()
+{
+    UINT32 length = 0;
+    return GetCurrentPackageFullName(&length, nullptr) != APPMODEL_ERROR_NO_PACKAGE;
+}
+
+static void SetPackagedStartupTask(bool enable)
+{
+    // WinRT async calls must not block an STA thread, so run on a worker MTA thread.
+    std::thread([enable]()
+                {
+        winrt::init_apartment(winrt::apartment_type::multi_threaded);
+        try
+        {
+            using namespace winrt::Windows::ApplicationModel;
+            StartupTask task = StartupTask::GetAsync(L"OctosStartupTask").get();
+            StartupTaskState state = task.State();
+            if (!enable)
+            {
+                if (state == StartupTaskState::Enabled)
+                    task.Disable();
+            }
+            else if (state == StartupTaskState::Disabled)
+            {
+                // Does nothing if the user disabled Octos in Task Manager / Settings > Startup;
+                // Windows only lets the user re-enable it there.
+                task.RequestEnableAsync().get();
+            }
+            wprintf(L"[Startup] packaged startup task state: %d\n", static_cast<int>(task.State()));
+        }
+        catch (const winrt::hresult_error &e)
+        {
+            wprintf(L"[Startup] StartupTask error: %ls\n", e.message().c_str());
+        }
+        winrt::uninit_apartment(); })
+        .detach();
+}
+
+// Apply the "Run on startup" preference to whichever startup mechanism this build uses.
+void SetRunOnStartup(bool enable)
+{
+    if (IsPackagedApp())
+        SetPackagedStartupTask(enable);
+    else if (enable)
+        AddToStartup();
+    else
+        RemoveFromStartup();
 }
 
 int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdShow)

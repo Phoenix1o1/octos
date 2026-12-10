@@ -732,9 +732,7 @@ void HandlePrefsChange(const json prefs)
         setPrefOnChange("memorySaver", Pref::MemorySaver);
         setPrefOnChange("enableGPU", Pref::EnableGPU);
         setPrefOnChange("runOnStartup", Pref::RunOnStartup, [](bool result)
-                        {
-            if (result) AddToStartup();
-            else RemoveFromStartup(); });
+                        { SetRunOnStartup(result); });
         setPrefOnChange("enableSandboxing", Pref::EnableSandboxing);
         setPrefOnChange("allowNotifs", Pref::AllowNotifs);
     }
