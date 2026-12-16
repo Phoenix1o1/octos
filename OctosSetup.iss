@@ -38,7 +38,10 @@ Name: startmenuicon; Description: "Create a Start Menu shortcut"; GroupDescripti
 Name: envPath; Description: "Add Octos to PATH"; GroupDescription: "Add the 'octos' toolset to PATH?"
 
 [UninstallDelete]
-Type: filesandordirs; Name: "{localappdata}\Octos"
+; WebView2 cache/profile (see GetWebViewDir in src/Storage/Storage.cpp)
+Type: filesandordirs; Name: "{%TEMP}\Octos"
+; Installed mods and preferences ({localappdata}\Octos) are removed in
+; CurUninstallStepChanged, after asking the user whether to keep them.
 
 [Registry]
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "Octos"; ValueData: """{app}\Octos.exe"""; Flags: uninsdeletevalue
@@ -102,7 +105,23 @@ begin
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+    UserData: string;
 begin
     if CurUninstallStep = usPostUninstall then
+    begin
         EnvRemovePath(ExpandConstant('{app}'));
+
+        { Installed mods and preferences. Ask first so users can keep their mods
+          across a reinstall; silent uninstalls remove everything for a clean state. }
+        UserData := ExpandConstant('{localappdata}\Octos');
+        if DirExists(UserData) then
+        begin
+            if UninstallSilent or
+               (MsgBox('Also delete your installed mods and Octos settings?' + #13#10#13#10 +
+                       'Choose No to keep them for a future reinstall.',
+                       mbConfirmation, MB_YESNO or MB_DEFBUTTON1) = IDYES) then
+                DelTree(UserData, True, True, True);
+        end;
+    end;
 end;
