@@ -39,6 +39,7 @@ enum Pref
     EnableGPU,
     EnableSandboxing,
     AllowNotifs,
+    StartHidden,
     Count
 };
 

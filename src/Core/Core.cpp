@@ -190,7 +190,7 @@ void WaitForWallpaperWindowsAndCallback(std::function<void()> callback)
         callback();
 }
 
-HWND CreateMainWindow()
+HWND CreateMainWindow(bool show)
 {
     WebViewData *data = new WebViewData();
     const int clientWidth = 850;
@@ -209,9 +209,14 @@ HWND CreateMainWindow()
     SetTimer(hwnd, 1, 100, NULL);
     std::lock_guard<std::mutex> lock(app_hwnd_mutex);
     app_hwnd = hwnd;
-    ShowWindow(hwnd, SW_SHOW);
-    SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
-                 SWP_NOZORDER | SWP_NOMOVE | SWP_NOSIZE | SWP_FRAMECHANGED);
+    if (show)
+    {
+        ShowWindow(hwnd, SW_SHOW);
+        SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
+                     SWP_NOZORDER | SWP_NOMOVE | SWP_NOSIZE | SWP_FRAMECHANGED);
+    }
+    // When hidden, the app UI's WebView is attached later, the first time the window is
+    // shown (WM_SHOWWINDOW in WndProc), e.g. from the tray icon's "Open".
     app_hwnd_cv.notify_all();
     return hwnd;
 }

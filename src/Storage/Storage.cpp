@@ -737,6 +737,7 @@ void HandlePrefsChange(const json prefs)
                         { SetRunOnStartup(result); });
         setPrefOnChange("enableSandboxing", Pref::EnableSandboxing);
         setPrefOnChange("allowNotifs", Pref::AllowNotifs);
+        setPrefOnChange("startHidden", Pref::StartHidden);
     }
 }
 

@@ -15,6 +15,11 @@
 #include <thread>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.ApplicationModel.h>
+#include <winrt/Windows.ApplicationModel.Activation.h>
+
+// Command-line flag written into the HKCU Run value (AddToStartup / OctosSetup.iss)
+// so the .exe build can tell a login launch from a launch by the user.
+static const wchar_t *STARTUP_FLAG = L"--startup";
 
 HINSTANCE g_hInstance;
 HWND app_hwnd;
@@ -35,6 +40,7 @@ std::bitset<static_cast<size_t>(Pref::Count)> g_prefs = []
     defaults.set(static_cast<size_t>(Pref::EnableGPU), true);
     defaults.set(static_cast<size_t>(Pref::EnableSandboxing), false);
     defaults.set(static_cast<size_t>(Pref::AllowNotifs), true);
+    defaults.set(static_cast<size_t>(Pref::StartHidden), true);
     return defaults;
 }();
 
@@ -321,7 +327,7 @@ bool AddToStartup()
     DWORD length = GetModuleFileNameW(NULL, path, MAX_PATH);
     if (length == 0) return false;
     std::wstring startupPath(path, length);
-    startupPath = L"\"" + startupPath + L"\"";
+    startupPath = L"\"" + startupPath + L"\" " + STARTUP_FLAG;
 
     if (startupPath.empty()) return false;
     HKEY hKey;
@@ -388,6 +394,35 @@ static void SetPackagedStartupTask(bool enable)
         .detach();
 }
 
+// True when Windows started Octos at login: via the Run value (--startup) for the .exe
+// build, or via the StartupTask activation for the Store (MSIX) build.
+static bool WasLaunchedAtStartup()
+{
+    if (wcsstr(GetCommandLineW(), STARTUP_FLAG))
+        return true;
+    if (!IsPackagedApp())
+        return false;
+    bool result = false;
+    // Query on a worker MTA thread: COM is not initialised on the main thread yet,
+    // and the main thread later becomes STA for WebView2.
+    std::thread([&result]()
+                {
+        winrt::init_apartment(winrt::apartment_type::multi_threaded);
+        try
+        {
+            using namespace winrt::Windows::ApplicationModel;
+            auto args = AppInstance::GetActivatedEventArgs();
+            result = args && args.Kind() == Activation::ActivationKind::StartupTask;
+        }
+        catch (const winrt::hresult_error &e)
+        {
+            wprintf(L"[Startup] activation kind error: %ls\n", e.message().c_str());
+        }
+        winrt::uninit_apartment(); })
+        .join();
+    return result;
+}
+
 // Apply the "Run on startup" preference to whichever startup mechanism this build uses.
 void SetRunOnStartup(bool enable)
 {
@@ -403,6 +438,8 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
 {
     if (HandleInstances(lpCmdLine))
         return 0;
+
+    const bool launchedAtStartup = WasLaunchedAtStartup();
 
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
 
@@ -424,7 +461,9 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, int nCmdSh
             LoadAndHandleAppPrefs();
             InitializeWebViewEnvironment();
             InitializeTrayIcon();
-            CreateMainWindow();
+            // Login launch + "Start minimized to tray": only the wallpaper runs; the app
+            // window is created hidden and opens from the tray icon (#15).
+            CreateMainWindow(!(launchedAtStartup && GetPref(Pref::StartHidden)));
             InitializeWallpaperWindows();
             InstallEventHooks();
             wprintf(L"[WinMain] Initialized\n");
