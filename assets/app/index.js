@@ -145,12 +145,18 @@ function handleRecieveModData(msg) {
     userPrefs.modData = modData;
     if (!userPrefs.hasOwnProperty('modOptions')) userPrefs.modOptions = {}
     for (const id of Object.keys(modData)) {
-        if (!userPrefs.modOptions.hasOwnProperty(id)) userPrefs.modOptions[id] = JSON.parse(JSON.stringify(modData[id].options))
-        else {
-            const existingOptions = userPrefs.modOptions[id]
-            const newOptions = modData[id].options
-            Object.keys(newOptions).forEach(k => { if (!existingOptions.hasOwnProperty(k)) userPrefs.modOptions[id][k] = newOptions[k] });
+        const newOptions = modData[id].options || {};
+        const existingOptions = userPrefs.modOptions[id] || {};
+        // Always take the option definitions (label, type, min/max, onchange handlers...) from the
+        // mod's current octos.json, and keep only the user's saved value. Previously the whole stored
+        // definition was kept, so after a mod update its new handlers/limits never took effect.
+        const merged = {};
+        for (const k of Object.keys(newOptions)) {
+            merged[k] = JSON.parse(JSON.stringify(newOptions[k]));
+            if (existingOptions.hasOwnProperty(k) && existingOptions[k] && existingOptions[k].hasOwnProperty('value'))
+                merged[k].value = existingOptions[k].value;
         }
+        userPrefs.modOptions[id] = merged;
     }
     if (previewModData) {
         appendModData(previewModData);
@@ -832,12 +838,14 @@ function createInput(options, id, cardOptions = null) {
         var div = template.content.cloneNode(true).firstElementChild;
         if (options.label) div.querySelector("p").innerText = options.label;
         var input = div.querySelector("input");
-        if (options.value && options.type != "select") {
+        // Note: 0, false and "" are valid values, so check for presence rather than truthiness
+        const hasValue = options.value !== undefined && options.value !== null;
+        if (hasValue && type != "select" && type != "checkbox") {
             input.setAttribute("value", options.value);
         }
         getter = () => input.value;
         if (type == "checkbox") {
-            if (options.value) input.checked = options.value;
+            input.checked = hasValue && options.value !== false && options.value !== "false";
             getter = () => input.checked;
         }
         else if (type == "file") {
@@ -858,19 +866,17 @@ function createInput(options, id, cardOptions = null) {
                     select.appendChild(el);
                 }
             }
-            if (options.value) select.value = options.value
+            if (hasValue) select.value = options.value
             getter = () => select.options[select.selectedIndex].text;
         }
         else if (type == "range" || type == "number") {
-            console.log('creating range or number')
-            if (options.min) input.setAttribute("min", options.min);
-            if (options.max) input.setAttribute("max", options.max);
-            if (options.step) input.setAttribute("step", options.step);
-            if (options.value) {
-                console.log('value is ', options.value.toString())
+            // min/max/step must be set before value, or the browser clamps value to the default 0-100 range
+            if (options.min !== undefined && options.min !== null) input.setAttribute("min", options.min);
+            if (options.max !== undefined && options.max !== null) input.setAttribute("max", options.max);
+            if (options.step !== undefined && options.step !== null) input.setAttribute("step", options.step);
+            if (hasValue) {
                 input.setAttribute('value', options.value.toString())
                 input.value = options.value.toString();
-                console.log('input.value is', input.value)
             }
             if (type == "range") updateRange(input);
         }
@@ -986,7 +992,7 @@ function restoreModOptions() {
     }
 }
 
-function updateCardOptions(force = false) {
+function updateCardOptions(force = false, persist = true) {
     if (activeTab != "modules")
         return;
     const id = focusedIds.modules;
@@ -1018,7 +1024,7 @@ function updateCardOptions(force = false) {
                                         window.chrome.webview.postMessage({
                                             type: 'exec',
                                             'monitor-id': monitorId,
-                                            data: `{ const f = ${options[inputId].onchange}; f("${value}"); };`
+                                            data: `{ const f = ${options[inputId].onchange}; f(${JSON.stringify(value)}); };`
                                         });
                                     }
                                 }
@@ -1027,7 +1033,7 @@ function updateCardOptions(force = false) {
                                         window.chrome.webview.postMessage({
                                             type: 'exec',
                                             'monitor-id': monitorId,
-                                            data: `{ const f = ${options[inputId].onchangeload}; f("${value}"); };`
+                                            data: `{ const f = ${options[inputId].onchangeload}; f(${JSON.stringify(value)}); };`
                                         });
                                     }
                                 }
@@ -1036,9 +1042,20 @@ function updateCardOptions(force = false) {
                     }
                 }
             }
-            dumpUserPrefs();
+            if (persist) dumpUserPrefs();
         }
     }
+}
+
+// Called on 'input' events (slider drag, colour picker) so the wallpaper updates live.
+// Throttled to one update per animation frame; prefs are saved on the final 'change' event.
+let liveOptionsFrame = null;
+function updateCardOptionsLive() {
+    if (liveOptionsFrame) return;
+    liveOptionsFrame = requestAnimationFrame(() => {
+        liveOptionsFrame = null;
+        updateCardOptions(false, false);
+    });
 }
 
 function sendWallpaperAllOptions(monitorId) {
@@ -1062,14 +1079,14 @@ function sendWallpaperAllOptions(monitorId) {
             window.chrome.webview.postMessage({
                 type: 'exec',
                 'monitor-id': monitorId,
-                data: `{ const f = ${options[inputId].onload}; f("${value}"); };`
+                data: `{ const f = ${options[inputId].onload}; f(${JSON.stringify(value)}); };`
             });
         }
         if (options[inputId].hasOwnProperty('onchangeload')) {
             window.chrome.webview.postMessage({
                 type: 'exec',
                 'monitor-id': monitorId,
-                data: `{ const f = ${options[inputId].onchangeload}; f("${value}"); };`
+                data: `{ const f = ${options[inputId].onchangeload}; f(${JSON.stringify(value)}); };`
             });
         }
     }

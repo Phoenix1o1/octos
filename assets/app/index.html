@@ -38,7 +38,7 @@
             <label class="range-input">
                 <p>Input</p>
                 <p class="range-value">5</p>
-                <input type="range" onchange="updateRange(this); updateCardOptions();" oninput="updateRange(this)">
+                <input type="range" onchange="updateRange(this); updateCardOptions();" oninput="updateRange(this); updateCardOptionsLive();">
             </label>
         </template>
         <template id="file-input">
@@ -51,7 +51,7 @@
         <template id="color-input">
             <label class="color-input">
                 <p>Input</p>
-                <input type="color" onchange="updateCardOptions()">
+                <input type="color" onchange="updateCardOptions()" oninput="updateCardOptionsLive()">
             </label>
         </template>
         <template id="number-input">
