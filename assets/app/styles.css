@@ -1517,3 +1517,108 @@ input[type="range"]:focus {
     cursor: pointer;
     font-size: 10pt;
 }
+/* ------------------------------------------------------------------
+   Readability improvements
+   - Secondary/helper text meets WCAG AA contrast (>= 4.5:1 on #1a1a1a)
+   - Larger, higher-contrast text in inputs and dropdowns
+   - "description" options render as section headers in the mod sidebar
+   - Visible keyboard focus
+   ------------------------------------------------------------------ */
+:root {
+    --text-secondary: #b8b8b8;
+    --text-muted: #9a9a9a;
+    --divider-color: #333333;
+}
+
+#title {
+    color: #d0d0d0;
+}
+
+.settings-description {
+    color: var(--text-muted);
+    line-height: 1.45;
+}
+
+.subheader {
+    color: var(--text-muted);
+}
+
+.card-options>label {
+    margin-bottom: 14px;
+}
+
+.card-options>label>p,
+.range-input>p {
+    color: #ececec;
+}
+
+/* Section headers for "type": "description" options */
+.card-options>.description-input {
+    margin-top: 6px;
+    margin-bottom: 10px !important;
+    padding-top: 10px;
+    border-top: 1px solid var(--divider-color);
+}
+
+.card-options>.description-input:first-child {
+    border-top: none;
+    padding-top: 0;
+    margin-top: 0;
+}
+
+.card-options>.description-input>p {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--text-secondary);
+}
+
+/* Inputs */
+.select-input>select,
+.text-input>input,
+.number-input>input {
+    font-size: 13px;
+    color: #ececec;
+}
+
+.select-input>select {
+    height: 28px;
+}
+
+.text-input>input,
+.number-input>input {
+    min-height: 24px;
+}
+
+/* Slider: current value as a small pill, accent on interaction */
+.range-input>.range-value {
+    top: 0;
+    margin: 0;
+    padding: 0 7px;
+    border-radius: 8px;
+    font-size: 12px;
+    line-height: 18px;
+    background-color: var(--light-body-color);
+    color: #ececec;
+    font-variant-numeric: tabular-nums;
+}
+
+.range-input>input {
+    cursor: pointer;
+}
+
+.range-input>input:hover::-webkit-slider-thumb,
+.range-input>input:active::-webkit-slider-thumb {
+    border-color: var(--accent);
+}
+
+/* Keyboard focus */
+.card-options input:focus-visible,
+.card-options select:focus-visible,
+.settings-main input:focus-visible,
+button:focus-visible,
+.nav-item:focus-visible {
+    outline: 2px solid var(--accent) !important;
+    outline-offset: 2px;
+}
