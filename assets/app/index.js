@@ -1111,7 +1111,7 @@ function modalPreview() {
 // USER PREFERENCES
 var userPrefs = {}
 const appOptionsDefaults = {
-    "disableMouseInput": false, "memorySaver": true, "runOnStartup": true, "enableGPU": true, "enableSandboxing": false, "sendNotifs": true
+    "disableMouseInput": false, "memorySaver": true, "runOnStartup": true, "startHidden": true, "enableGPU": true, "enableSandboxing": false, "sendNotifs": true
 }
 
 function dumpUserPrefs() {

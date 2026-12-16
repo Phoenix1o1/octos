@@ -41,7 +41,7 @@ Name: envPath; Description: "Add Octos to PATH"; GroupDescription: "Add the 'oct
 Type: filesandordirs; Name: "{localappdata}\Octos"
 
 [Registry]
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "Octos"; ValueData: """{app}\Octos.exe"""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "Octos"; ValueData: """{app}\Octos.exe"" --startup"; Flags: uninsdeletevalue
 
 [Code]
 const EnvironmentKey = 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment';
